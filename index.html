@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Laboratório de Sinais Elementares no Domínio do Tempo</title>
+<style>
+  :root {
+    --bg:#f4f7fb; --card:#ffffff; --text:#172033; --muted:#5f6b7a;
+    --border:#d9e1ea; --accent:#2457c5; --grid:#e7ecf2; --axis:#5a6472;
+    --shadow:0 10px 30px rgba(20,36,66,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:26px 22px 12px;max-width:1250px;margin:auto}
+  h1{font-size:clamp(1.55rem,3vw,2.35rem);margin:0 0 8px}
+  header p{margin:0;color:var(--muted);line-height:1.55}
+  main{max-width:1250px;margin:0 auto;padding:12px 22px 30px;display:grid;grid-template-columns:350px 1fr;gap:18px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+  .controls{padding:18px;align-self:start}
+  h2{font-size:1.05rem;margin:0 0 14px}
+  label{display:block;font-weight:650;font-size:.92rem;margin:13px 0 6px}
+  select,input[type=number],input[type=range]{width:100%}
+  select,input[type=number]{border:1px solid var(--border);border-radius:10px;padding:10px;background:white;color:var(--text)}
+  input[type=range]{accent-color:var(--accent)}
+  .range-row{display:grid;grid-template-columns:1fr 86px;gap:9px;align-items:center}
+  .hint{font-size:.78rem;color:var(--muted);margin-top:4px;line-height:1.35}
+  .preset-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+  button{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;cursor:pointer;font-weight:650;color:var(--text)}
+  button:hover{border-color:#9fb4e7;background:#f7f9ff}
+  .right{display:grid;gap:18px}
+  .plot-card{padding:14px}
+  .plot-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:5px 5px 10px}
+  .signal-name{font-weight:750;font-size:1.05rem}
+  .formula{color:var(--muted);font-family:Cambria,Georgia,serif;margin-top:3px}
+  canvas{width:100%;height:500px;display:block;border-radius:12px;background:#fff;touch-action:none}
+  .readout{font-size:.82rem;color:var(--muted);min-width:160px;text-align:right}
+  .info{padding:18px 20px;line-height:1.55}
+  .info h3{margin:0 0 7px;font-size:1rem}
+  .info p{margin:6px 0;color:#334055}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .chip{border:1px solid var(--border);background:#f8fafc;border-radius:999px;padding:6px 10px;font-size:.82rem;color:#364257}
+  .legend{font-size:.8rem;color:var(--muted);margin-top:8px}
+  footer{max-width:1250px;margin:auto;padding:0 22px 24px;color:var(--muted);font-size:.78rem}
+  @media(max-width:900px){main{grid-template-columns:1fr}.controls{order:2}.right{order:1}canvas{height:410px}.plot-toolbar{flex-direction:column}.readout{text-align:left}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Laboratório de Sinais Elementares no Domínio do Tempo</h1>
+  <p>Explore degraus positivos, negativos e não unitários, o Delta de Dirac ideal, um pulso de duração finita (aproximação do impulso delta) e a função rampa. Altere os parâmetros e observe imediatamente a forma do sinal.</p>
+</header>
+<main>
+  <section class="card controls">
+    <h2>Configuração do sinal</h2>
+    <label for="signal">Tipo de sinal</label>
+    <select id="signal">
+      <option value="stepPositive">Degrau unitário positivo</option>
+      <option value="stepNegative">Degrau unitário negativo</option>
+      <option value="stepGeneral">Degrau não unitário</option>
+      <option value="dirac">Delta de Dirac ideal</option>
+      <option value="pulse">Pulso de duração finita (delta aproximado)</option>
+      <option value="ramp">Rampa</option>
+    </select>
+
+    <div id="dynamicControls"></div>
+
+    <label>Janela de tempo</label>
+    <div class="range-row"><input id="tMinR" type="range" min="-20" max="0" step="0.5" value="-5"><input id="tMin" type="number" step="0.5" value="-5"></div>
+    <div class="hint">Tempo inicial, t<sub>min</sub>.</div>
+    <div class="range-row"><input id="tMaxR" type="range" min="1" max="30" step="0.5" value="10"><input id="tMax" type="number" step="0.5" value="10"></div>
+    <div class="hint">Tempo final, t<sub>max</sub>.</div>
+
+    <div class="preset-row">
+      <button id="reset">Restaurar exemplo</button>
+      <button id="gridBtn">Grade: ligada</button>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="card plot-card">
+      <div class="plot-toolbar">
+        <div><div class="signal-name" id="signalName"></div><div class="formula" id="formula"></div></div>
+        <div class="readout" id="readout">Mova o ponteiro sobre o gráfico.</div>
+      </div>
+      <canvas id="plot"></canvas>
+      <div class="legend">Eixo horizontal: tempo t. Eixo vertical: amplitude do sinal. Nos degraus, os círculos aberto/fechado indicam a convenção visual na descontinuidade. No Delta de Dirac, a seta é uma representação simbólica de um impulso de duração nula e área unitária.</div>
+    </div>
+
+    <div class="card info">
+      <h3 id="infoTitle"></h3>
+      <p id="infoText"></p>
+      <div class="chips" id="chips"></div>
+    </div>
+  </section>
+</main>
+<footer>Aplicação HTML5 + JavaScript puro. Não requer internet nem bibliotecas externas; basta abrir este arquivo em um navegador moderno.</footer>
+<script>
+const canvas=document.getElementById('plot'), ctx=canvas.getContext('2d');
+const signal=document.getElementById('signal'), dyn=document.getElementById('dynamicControls');
+let grid=true, mouse=null;
+const state={A:2,t0:0,width:1,slope:1};
+
+function row(id,label,min,max,step,value,hint){
+ return `<label for="${id}R">${label}</label><div class="range-row"><input id="${id}R" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${value}"></div><div class="hint">${hint}</div>`;
+}
+function dynamicUI(){
+ let h='';
+ const s=signal.value;
+ if(s==='stepPositive'||s==='stepNegative') h+=row('t0','Instante do degrau t₀',-10,20,.1,state.t0,'Desloca a descontinuidade no eixo do tempo.');
+ if(s==='dirac') h+=row('t0','Instante do impulso t₀',-10,20,.1,state.t0,'Localiza simbolicamente o impulso ideal no eixo do tempo.');
+ if(s==='stepGeneral') h+=row('A','Amplitude A',-5,5,.1,state.A,'Permite degraus positivos, negativos e de qualquer amplitude.')+row('t0','Instante do degrau t₀',-10,20,.1,state.t0,'Instante em que o degrau muda de valor.');
+ if(s==='pulse') h+=row('A','Área do pulso',.1,10,.1,state.A,'Mantendo a área fixa, a altura é A/Δt.')+row('t0','Início t₀',-10,20,.1,state.t0,'Instante inicial do pulso.')+row('width','Duração Δt',.05,8,.05,state.width,'Ao diminuir Δt com área fixa, o pulso fica mais alto e mais estreito.');
+ if(s==='ramp') h+=row('slope','Inclinação k',-5,5,.1,state.slope,'Taxa de crescimento ou decrescimento da rampa.')+row('t0','Início t₀',-10,20,.1,state.t0,'Antes de t₀ a rampa vale zero.');
+ dyn.innerHTML=h;
+ ['A','t0','width','slope'].forEach(id=>{
+   const r=document.getElementById(id+'R'), n=document.getElementById(id); if(!r||!n)return;
+   const f=v=>{state[id]=+v;r.value=v;n.value=v;draw()}; r.oninput=e=>f(e.target.value);n.oninput=e=>f(e.target.value);
+ });
+ updateText(); draw();
+}
+function values(){return {tmin:+document.getElementById('tMin').value,tmax:+document.getElementById('tMax').value}}
+function unit(t,t0){return t<t0?0:1}
+function f(t){
+ const s=signal.value;
+ if(s==='stepPositive') return unit(t,state.t0);
+ if(s==='stepNegative') return -unit(t,state.t0);
+ if(s==='stepGeneral') return state.A*unit(t,state.t0);
+ if(s==='dirac') return 0; // O Dirac ideal não é uma função de amplitude finita; é desenhado simbolicamente.
+ if(s==='pulse') return (t>=state.t0 && t<state.t0+state.width)? state.A/state.width:0;
+ if(s==='ramp') return state.slope*(t-state.t0)*unit(t,state.t0);
+}
+function meta(){
+ const s=signal.value;
+ if(s==='stepPositive')return ['Degrau unitário positivo','u(t−t₀) = 0 para t<t₀; 1 para t≥t₀','Função degrau unitário positiva','Representa uma mudança ideal e instantânea de uma entrada de 0 para 1. É muito usada para estudar a resposta transitória de sistemas dinâmicos.',['amplitude = +1','descontinuidade em t₀','entrada de teste clássica']];
+ if(s==='stepNegative')return ['Degrau unitário negativo','−u(t−t₀) = 0 para t<t₀; −1 para t≥t₀','Função degrau unitário negativa','Representa uma mudança instantânea de 0 para −1. É útil para visualizar a resposta de um sistema a uma perturbação ou variação negativa.',['amplitude = −1','sinal negativo','mesma dinâmica do degrau positivo']];
+ if(s==='stepGeneral')return ['Degrau não unitário',`A·u(t−t₀), com A = ${state.A.toFixed(2)}`,'Degrau de amplitude arbitrária','É a generalização do degrau unitário. O parâmetro A determina a intensidade e o sinal da mudança aplicada ao sistema.',['A > 0: degrau positivo','A < 0: degrau negativo','A = 0: sinal nulo']];
+ if(s==='dirac')return ['Delta de Dirac ideal','δ(t−t₀): 0 para t ≠ t₀; área unitária ∫δ(t−t₀)dt = 1','Delta de Dirac ideal','O Delta de Dirac ideal não é uma função comum com altura finita. Ele é uma distribuição: vale zero fora de t₀, concentra área unitária em t₀ e é representado graficamente por uma seta. A indicação ∞ é simbólica; o que caracteriza o impulso é sua área, não uma amplitude finita.',['duração ideal = 0','amplitude ideal → ∞','área = 1','representação por seta']];
+ if(s==='pulse')return ['Pulso de duração finita',`p(t)=A/Δt em t₀≤t<t₀+Δt; área = A = ${state.A.toFixed(2)}`,'Pulso retangular e aproximação do delta','Um impulso de Dirac ideal não possui duração finita nem amplitude comum. Aqui usamos um pulso retangular com área fixa A. Quando Δt diminui, sua altura A/Δt cresce, ilustrando a ideia de uma sequência que se aproxima de um impulso.',['duração = Δt','altura = A/Δt','área fixa = A']];
+ return ['Rampa',`r(t)=k(t−t₀)u(t−t₀), com k = ${state.slope.toFixed(2)}`,'Função rampa','A rampa cresce ou decresce linearmente após t₀. É útil para testar o comportamento de sistemas diante de entradas que variam continuamente no tempo.',['inclinação = k','r(t₀)=0','derivada constante após t₀']];
+}
+function updateText(){const m=meta();signalName.textContent=m[0];formula.textContent=m[1];infoTitle.textContent=m[2];infoText.textContent=m[3];chips.innerHTML=m[4].map(x=>`<span class="chip">${x}</span>`).join('')}
+function resize(){const dpr=window.devicePixelRatio||1, r=canvas.getBoundingClientRect();canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function bounds(){
+ const {tmin,tmax}=values(); if(signal.value==='dirac') return {tmin,tmax,ymin:-0.2,ymax:1.35}; let ys=[0]; const N=1000; for(let i=0;i<=N;i++)ys.push(f(tmin+(tmax-tmin)*i/N));
+ let ymin=Math.min(...ys), ymax=Math.max(...ys); if(ymin===ymax){ymin-=1;ymax+=1} let pad=.18*(ymax-ymin); ymin-=pad;ymax+=pad;
+ if(ymin>0)ymin=0;if(ymax<0)ymax=0; return {tmin,tmax,ymin,ymax};
+}
+function niceStep(span,target=8){const raw=span/target,p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return (n<1.5?1:n<3?2:n<7?5:10)*p}
+function draw(){
+ if(!canvas.width)return; updateText(); const W=canvas.clientWidth,H=canvas.clientHeight,b=bounds(),L=58,R=20,T=20,B=48,pw=W-L-R,ph=H-T-B;
+ ctx.clearRect(0,0,W,H); const X=t=>L+(t-b.tmin)/(b.tmax-b.tmin)*pw, Y=y=>T+(b.ymax-y)/(b.ymax-b.ymin)*ph;
+ ctx.font='12px system-ui';ctx.lineWidth=1;
+ if(grid){ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--grid');ctx.fillStyle='#687386';const xs=niceStep(b.tmax-b.tmin),ys=niceStep(b.ymax-b.ymin);for(let x=Math.ceil(b.tmin/xs)*xs;x<=b.tmax+1e-9;x+=xs){ctx.beginPath();ctx.moveTo(X(x),T);ctx.lineTo(X(x),H-B);ctx.stroke();ctx.fillText(Math.abs(x)<1e-9?'0':(+x.toFixed(6)).toString(),X(x)-8,H-B+19)}for(let y=Math.ceil(b.ymin/ys)*ys;y<=b.ymax+1e-9;y+=ys){ctx.beginPath();ctx.moveTo(L,Y(y));ctx.lineTo(W-R,Y(y));ctx.stroke();if(Math.abs(y)>1e-9)ctx.fillText((+y.toFixed(4)).toString(),5,Y(y)+4)}}
+ ctx.strokeStyle='#5a6472';ctx.lineWidth=1.4; if(b.ymin<=0&&b.ymax>=0){ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(W-R,Y(0));ctx.stroke()} if(b.tmin<=0&&b.tmax>=0){ctx.beginPath();ctx.moveTo(X(0),T);ctx.lineTo(X(0),H-B);ctx.stroke()}
+ ctx.fillStyle='#3f4a59';ctx.font='13px system-ui';ctx.fillText('t',W-R-5,H-B+34);ctx.fillText('sinal',10,T+5);
+ ctx.strokeStyle='#2457c5';ctx.lineWidth=3;ctx.lineJoin='round';ctx.lineCap='round';
+ const s=signal.value;ctx.beginPath();
+ if(s.startsWith('step')){
+   const a=s==='stepPositive'?1:s==='stepNegative'?-1:state.A,x0=X(state.t0);ctx.moveTo(X(b.tmin),Y(0));ctx.lineTo(Math.min(Math.max(x0,L),W-R),Y(0)); if(state.t0>=b.tmin&&state.t0<=b.tmax){ctx.moveTo(x0,Y(0));ctx.lineTo(x0,Y(a));ctx.moveTo(x0,Y(a))} else ctx.moveTo(X(b.tmin),Y(state.t0<b.tmin?a:0));ctx.lineTo(X(b.tmax),Y(state.t0<=b.tmax?a:0));ctx.stroke(); if(state.t0>=b.tmin&&state.t0<=b.tmax){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x0,Y(0),5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#2457c5';ctx.beginPath();ctx.arc(x0,Y(a),5,0,Math.PI*2);ctx.fill()}
+ }else if(s==='dirac'){
+   // Representação simbólica do Delta de Dirac: eixo zero + seta vertical em t₀.
+   ctx.beginPath(); ctx.moveTo(X(b.tmin),Y(0)); ctx.lineTo(X(b.tmax),Y(0)); ctx.stroke();
+   if(state.t0>=b.tmin&&state.t0<=b.tmax){
+     const x0=X(state.t0), y0=Y(0), yTop=Y(1.05);
+     ctx.strokeStyle='#2457c5'; ctx.fillStyle='#2457c5'; ctx.lineWidth=3;
+     ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,yTop); ctx.stroke();
+     ctx.beginPath(); ctx.moveTo(x0,yTop-1); ctx.lineTo(x0-8,yTop+15); ctx.lineTo(x0+8,yTop+15); ctx.closePath(); ctx.fill();
+     ctx.font='bold 15px system-ui'; ctx.fillText('δ',x0+10,yTop+4);
+     ctx.font='12px system-ui'; ctx.fillText('área = 1',x0+10,yTop+22);
+     ctx.font='italic 12px system-ui'; ctx.fillText('∞ (simbólico)',x0+10,yTop+40);
+   }
+ }else if(s==='pulse'){
+   const h=state.A/state.width,x1=X(state.t0),x2=X(state.t0+state.width);ctx.moveTo(X(b.tmin),Y(0));ctx.lineTo(Math.max(L,Math.min(W-R,x1)),Y(0));ctx.lineTo(Math.max(L,Math.min(W-R,x1)),Y(h));ctx.lineTo(Math.max(L,Math.min(W-R,x2)),Y(h));ctx.lineTo(Math.max(L,Math.min(W-R,x2)),Y(0));ctx.lineTo(X(b.tmax),Y(0));ctx.stroke();
+ }else{
+   const N=900;for(let i=0;i<=N;i++){let t=b.tmin+(b.tmax-b.tmin)*i/N,y=f(t);i?ctx.lineTo(X(t),Y(y)):ctx.moveTo(X(t),Y(y))}ctx.stroke();
+ }
+ if(mouse&&mouse.x>=L&&mouse.x<=W-R&&mouse.y>=T&&mouse.y<=H-B){const t=b.tmin+(mouse.x-L)/pw*(b.tmax-b.tmin),y=f(t);ctx.setLineDash([4,4]);ctx.strokeStyle='#7a8492';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mouse.x,T);ctx.lineTo(mouse.x,H-B);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#2457c5';ctx.beginPath();ctx.arc(mouse.x,Y(y),4.5,0,Math.PI*2);ctx.fill();
+   if(s==='dirac'){
+     const eps=(b.tmax-b.tmin)*0.004;
+     readout.textContent=Math.abs(t-state.t0)<eps ? `t ≈ t₀ = ${state.t0.toFixed(3)}   |   δ: impulso ideal, área = 1` : `t = ${t.toFixed(3)}   |   δ(t−t₀) = 0`;
+   } else readout.textContent=`t = ${t.toFixed(3)}   |   sinal = ${y.toFixed(3)}`}
+}
+function bindPair(id){const r=document.getElementById(id+'R'),n=document.getElementById(id);const f=v=>{r.value=v;n.value=v;draw()};r.oninput=e=>f(e.target.value);n.oninput=e=>f(e.target.value)}
+bindPair('tMin');bindPair('tMax');
+signal.onchange=dynamicUI;
+document.getElementById('gridBtn').onclick=e=>{grid=!grid;e.target.textContent='Grade: '+(grid?'ligada':'desligada');draw()};
+document.getElementById('reset').onclick=()=>{state.A=2;state.t0=0;state.width=1;state.slope=1;document.getElementById('tMin').value=document.getElementById('tMinR').value=-5;document.getElementById('tMax').value=document.getElementById('tMaxR').value=10;dynamicUI()};
+canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};draw()});canvas.addEventListener('pointerleave',()=>{mouse=null;readout.textContent='Mova o ponteiro sobre o gráfico.';draw()});
+new ResizeObserver(resize).observe(canvas);dynamicUI();
+</script>
+</body>
+</html>
